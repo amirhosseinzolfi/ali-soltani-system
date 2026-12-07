@@ -2,7 +2,24 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { calculateDailyReportPoints, ReportTask } from "@/lib/gamification";
-import { getTehranDateISO } from "@/lib/jalali";
+import { addDaysISO, getTehranDateISO } from "@/lib/jalali";
+
+function getUserStreak(userId: number, todayIso: string): number {
+  const db = getDb();
+  const rows = db
+    .prepare(
+      "SELECT report_date FROM daily_reports WHERE user_id = ? AND (morning_submitted_at != '' OR night_submitted_at != '')"
+    )
+    .all(userId) as Array<{ report_date: string }>;
+  const dates = new Set(rows.map((r) => r.report_date));
+  let streak = 0;
+  let cursor = dates.has(todayIso) ? todayIso : addDaysISO(todayIso, -1);
+  while (dates.has(cursor)) {
+    streak += 1;
+    cursor = addDaysISO(cursor, -1);
+  }
+  return streak;
+}
 
 export async function GET(request: Request) {
   const user = await getCurrentUser();
@@ -95,7 +112,7 @@ export async function POST(request: Request) {
     if (section === "morning" || section === "both") {
       mainGoal = String(body.main_goal ?? mainGoal).trim();
       if (Array.isArray(body.tasks)) {
-        tasks = body.tasks.slice(0, 3).map((t: Partial<ReportTask>, idx: number) => ({
+        tasks = body.tasks.map((t: Partial<ReportTask>, idx: number) => ({
           id: String(t.id || idx + 1),
           title: String(t.title || "").trim(),
           done: Boolean(t.done),
@@ -108,7 +125,7 @@ export async function POST(request: Request) {
 
     if (section === "night" || section === "both") {
       if (Array.isArray(body.tasks)) {
-        tasks = body.tasks.slice(0, 3).map((t: Partial<ReportTask>, idx: number) => ({
+        tasks = body.tasks.map((t: Partial<ReportTask>, idx: number) => ({
           id: String(t.id || idx + 1),
           title: String(t.title || "").trim(),
           done: Boolean(t.done),
@@ -126,9 +143,13 @@ export async function POST(request: Request) {
 
     const pointsEarned = calculateDailyReportPoints({
       hasMorningPlan: Boolean(morningSubmittedAt || mainGoal || enteringTime),
+      mainGoal,
       enteringTime,
       tasks,
       hasNightReport: Boolean(nightSubmittedAt || daySummary || efficiencyScore !== null),
+      daySummary,
+      tomorrowPlan,
+      exitingTime,
       efficiencyScore,
     });
 
@@ -170,9 +191,12 @@ export async function POST(request: Request) {
       .prepare("SELECT * FROM daily_reports WHERE user_id = ? AND report_date = ?")
       .get(user.id, reportDate) as Record<string, unknown>;
 
+    const streak = getUserStreak(user.id, getTehranDateISO());
+
     return NextResponse.json({
       report: { ...saved, tasks },
       pointsEarned,
+      streak,
     });
   } catch {
     return NextResponse.json({ error: "خطا در ذخیره گزارش روزانه." }, { status: 500 });

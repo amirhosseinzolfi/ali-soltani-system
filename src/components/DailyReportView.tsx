@@ -11,6 +11,10 @@ import {
   Target,
   Save,
   Award,
+  Plus,
+  X,
+  Flame,
+  PartyPopper,
 } from "lucide-react";
 import { formatJalaliFull, getTehranDateISO, getTehranTimeHHMM, toPersianDigits } from "@/lib/jalali";
 import { ReportTask } from "@/lib/gamification";
@@ -35,7 +39,14 @@ export default function DailyReportView({ userName, onReportSaved }: DailyReport
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [savedBanner, setSavedBanner] = useState("");
+
+  // Celebration popup state
+  const [popup, setPopup] = useState<{
+    title: string;
+    subtitle: string;
+    points: number;
+    streak: number;
+  } | null>(null);
 
   // Morning fields
   const [mainGoal, setMainGoal] = useState("");
@@ -62,8 +73,9 @@ export default function DailyReportView({ userName, onReportSaved }: DailyReport
         if (r) {
           setMainGoal(r.main_goal || "");
           const loadedTasks: ReportTask[] = Array.isArray(r.tasks) ? r.tasks : [];
-          const padded = [0, 1, 2].map((i) => ({
-            id: String(i + 1),
+          const count = Math.max(3, loadedTasks.length);
+          const padded = Array.from({ length: count }).map((_, i) => ({
+            id: String(loadedTasks[i]?.id || i + 1),
             title: loadedTasks[i]?.title || "",
             done: Boolean(loadedTasks[i]?.done),
             note: loadedTasks[i]?.note || "",
@@ -89,9 +101,20 @@ export default function DailyReportView({ userName, onReportSaved }: DailyReport
     setTasks((prev) => prev.map((t, i) => (i === idx ? { ...t, ...patch } : t)));
   }
 
+  function addTask() {
+    setTasks((prev) => [
+      ...prev,
+      { id: String(Date.now()), title: "", done: false, note: "" },
+    ]);
+  }
+
+  function removeTask(idx: number) {
+    if (tasks.length <= 3) return;
+    setTasks((prev) => prev.filter((_, i) => i !== idx));
+  }
+
   async function handleSave(section: "morning" | "night") {
     setSaving(true);
-    setSavedBanner("");
     try {
       const res = await fetch("/api/reports", {
         method: "POST",
@@ -110,14 +133,23 @@ export default function DailyReportView({ userName, onReportSaved }: DailyReport
       });
       const data = await res.json();
       if (res.ok) {
-        setPointsEarned(data.pointsEarned ?? 0);
+        const pts = data.pointsEarned ?? 0;
+        const streak = data.streak ?? 1;
+        setPointsEarned(pts);
         if (section === "morning") setMorningSubmitted(true);
         if (section === "night") setNightSubmitted(true);
-        setSavedBanner(
-          section === "morning"
-            ? `برنامه‌ریزی صبح ثبت شد! امتیاز امروز تا الان: ${toPersianDigits(data.pointsEarned ?? 0)}`
-            : `گزارش شب با موفقیت ثبت شد! مجموع امتیاز امروز: ${toPersianDigits(data.pointsEarned ?? 0)}`
-        );
+        setPopup({
+          title:
+            section === "morning"
+              ? "آفرین! برنامه‌ریزی صبح ثبت شد ☀️"
+              : "فوق‌العاده! گزارش شب ثبت شد 🌙",
+          subtitle:
+            section === "morning"
+              ? "روز پربازدهی داشته باشید؛ تکمیل کارها امتیاز شما را بیشتر می‌کند."
+              : "خسته نباشید! استمرار شما در ثبت گزارش‌ها باعث رشد رتبه‌تان می‌شود.",
+          points: pts,
+          streak,
+        });
         onReportSaved?.();
       }
     } finally {
@@ -125,6 +157,8 @@ export default function DailyReportView({ userName, onReportSaved }: DailyReport
     }
   }
 
+  const efficiencyEmoji =
+    efficiencyScore >= 9 ? "🔥" : efficiencyScore >= 7 ? "🌟" : efficiencyScore >= 5 ? "⚡" : "🌱";
   const efficiencyLabel =
     efficiencyScore >= 9
       ? "عالی و فوق‌العاده"
@@ -137,14 +171,57 @@ export default function DailyReportView({ userName, onReportSaved }: DailyReport
   if (loading) {
     return (
       <div className="space-y-4 animate-pulse">
-        <div className="h-24 bg-stone-200 rounded-2xl" />
-        <div className="h-72 bg-stone-200 rounded-2xl" />
+        <div className="h-28 bg-stone-200 rounded-3xl" />
+        <div className="h-72 bg-stone-200 rounded-3xl" />
       </div>
     );
   }
 
+  const sliderPercent = ((efficiencyScore - 1) / 9) * 100;
+
   return (
     <div className="space-y-4">
+      {/* Congratulation Popup */}
+      {popup && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
+          <div className="bg-white rounded-3xl p-6 max-w-sm w-full text-center shadow-2xl border border-amber-200 space-y-4 animate-in fade-in zoom-in-95 duration-200">
+            <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-amber-400 to-emerald-600 text-white flex items-center justify-center mx-auto shadow-lg">
+              <PartyPopper className="w-8 h-8" />
+            </div>
+            <div className="space-y-1">
+              <h3 className="text-lg font-black text-stone-900">{popup.title}</h3>
+              <p className="text-xs text-stone-600 leading-relaxed">{popup.subtitle}</p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-3">
+                <div className="text-[11px] font-bold text-emerald-700">امتیاز امروز</div>
+                <div className="text-xl font-black text-emerald-900 mt-0.5">
+                  +{toPersianDigits(popup.points)}
+                </div>
+              </div>
+              <div className="bg-orange-50 border border-orange-200 rounded-2xl p-3">
+                <div className="text-[11px] font-bold text-orange-700 flex items-center justify-center gap-1">
+                  <Flame className="w-3.5 h-3.5" />
+                  <span>استریک شما</span>
+                </div>
+                <div className="text-xl font-black text-orange-900 mt-0.5">
+                  {toPersianDigits(popup.streak)} روز
+                </div>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setPopup(null)}
+              className="w-full py-3 rounded-2xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-sm transition"
+            >
+              ادامه
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Top Hero Card */}
       <div className="bg-gradient-to-l from-emerald-800 to-emerald-950 text-white rounded-3xl p-5 shadow-lg">
         <div className="flex items-start justify-between gap-3">
@@ -161,23 +238,35 @@ export default function DailyReportView({ userName, onReportSaved }: DailyReport
           </div>
         </div>
 
-        {/* Status Pills */}
+        {/* Checked Status Pills */}
         <div className="flex flex-wrap gap-2 mt-4">
           <span
-            className={`text-xs px-3 py-1 rounded-full font-medium flex items-center gap-1.5 ${
-              morningSubmitted ? "bg-emerald-500/30 text-emerald-100" : "bg-white/10 text-stone-200"
+            className={`text-xs px-3 py-1.5 rounded-full font-bold flex items-center gap-1.5 ${
+              morningSubmitted
+                ? "bg-emerald-500/35 text-emerald-50 border border-emerald-400/40"
+                : "bg-white/10 text-stone-200"
             }`}
           >
-            <Sun className="w-3.5 h-3.5 text-amber-300" />
-            {morningSubmitted ? "برنامه صبح ثبت شده" : "برنامه صبح در انتظار ثبت"}
+            {morningSubmitted ? (
+              <CheckCircle2 className="w-4 h-4 text-emerald-300" />
+            ) : (
+              <Sun className="w-3.5 h-3.5 text-amber-300" />
+            )}
+            {morningSubmitted ? "برنامه صبح ثبت شد" : "برنامه صبح ثبت نشده"}
           </span>
           <span
-            className={`text-xs px-3 py-1 rounded-full font-medium flex items-center gap-1.5 ${
-              nightSubmitted ? "bg-emerald-500/30 text-emerald-100" : "bg-white/10 text-stone-200"
+            className={`text-xs px-3 py-1.5 rounded-full font-bold flex items-center gap-1.5 ${
+              nightSubmitted
+                ? "bg-emerald-500/35 text-emerald-50 border border-emerald-400/40"
+                : "bg-white/10 text-stone-200"
             }`}
           >
-            <Moon className="w-3.5 h-3.5 text-sky-300" />
-            {nightSubmitted ? "گزارش شب ثبت شده" : "گزارش شب در انتظار ثبت"}
+            {nightSubmitted ? (
+              <CheckCircle2 className="w-4 h-4 text-emerald-300" />
+            ) : (
+              <Moon className="w-3.5 h-3.5 text-sky-300" />
+            )}
+            {nightSubmitted ? "گزارش شب ثبت شد" : "گزارش شب ثبت نشده"}
           </span>
         </div>
       </div>
@@ -195,6 +284,7 @@ export default function DailyReportView({ userName, onReportSaved }: DailyReport
         >
           <Sun className="w-4 h-4 text-amber-500" />
           <span>برنامه‌ریزی صبح</span>
+          {morningSubmitted && <CheckCircle2 className="w-4 h-4 text-emerald-600" />}
         </button>
         <button
           type="button"
@@ -207,15 +297,9 @@ export default function DailyReportView({ userName, onReportSaved }: DailyReport
         >
           <Moon className="w-4 h-4 text-indigo-500" />
           <span>گزارش شب</span>
+          {nightSubmitted && <CheckCircle2 className="w-4 h-4 text-emerald-600" />}
         </button>
       </div>
-
-      {savedBanner && (
-        <div className="bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-2xl px-4 py-3 text-sm font-semibold flex items-center gap-2">
-          <Sparkles className="w-4 h-4 text-amber-500 shrink-0" />
-          <span>{savedBanner}</span>
-        </div>
-      )}
 
       {/* MORNING PLANNING */}
       {activeMode === "morning" && (
@@ -235,9 +319,19 @@ export default function DailyReportView({ userName, onReportSaved }: DailyReport
           </div>
 
           <div className="space-y-3">
-            <label className="block text-sm font-bold text-stone-800">
-              ۳ کار مهم امروز (اولویت‌های اصلی)
-            </label>
+            <div className="flex items-center justify-between">
+              <label className="text-sm font-bold text-stone-800">
+                کارهای مهم امروز (حداقل ۳ کار)
+              </label>
+              <button
+                type="button"
+                onClick={addTask}
+                className="text-xs font-bold text-emerald-700 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 rounded-xl flex items-center gap-1 transition"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>افزودن کار</span>
+              </button>
+            </div>
             {tasks.map((task, idx) => (
               <div key={task.id} className="flex items-center gap-2">
                 <span className="w-7 h-7 rounded-full bg-emerald-100 text-emerald-800 text-xs font-extrabold flex items-center justify-center shrink-0">
@@ -250,6 +344,16 @@ export default function DailyReportView({ userName, onReportSaved }: DailyReport
                   placeholder={`کار مهم ${toPersianDigits(idx + 1)}...`}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 bg-stone-50 focus:bg-white focus:border-emerald-600 focus:outline-none text-sm"
                 />
+                {tasks.length > 3 && (
+                  <button
+                    type="button"
+                    onClick={() => removeTask(idx)}
+                    className="p-2 rounded-xl text-stone-400 hover:text-rose-600 hover:bg-rose-50 transition"
+                    aria-label="حذف کار"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                )}
               </div>
             ))}
           </div>
@@ -257,7 +361,7 @@ export default function DailyReportView({ userName, onReportSaved }: DailyReport
           <div>
             <label className="flex items-center gap-1.5 text-sm font-bold text-stone-800 mb-2">
               <Clock className="w-4 h-4 text-amber-600" />
-              <span>ساعت ورود به دفتر / شروع کار</span>
+              <span>ساعت ورود</span>
             </label>
             <div className="flex items-center gap-2">
               <input
@@ -275,9 +379,6 @@ export default function DailyReportView({ userName, onReportSaved }: DailyReport
                 ثبت ساعت الان
               </button>
             </div>
-            <p className="text-[11px] text-stone-500 mt-1.5">
-              ثبت ورود قبل از ۹:۳۰ صبح شامل ۵ امتیاز سحرخیزی می‌شود 🌅
-            </p>
           </div>
 
           <button
@@ -299,9 +400,16 @@ export default function DailyReportView({ userName, onReportSaved }: DailyReport
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <label className="text-sm font-bold text-stone-800">
-                وضعیت کارهای برنامه‌ریزی صبح
+                وضعیت کارهای امروز
               </label>
-              <span className="text-[11px] text-stone-500">تیک بزنید و توضیح بنویسید</span>
+              <button
+                type="button"
+                onClick={addTask}
+                className="text-xs font-bold text-emerald-700 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 rounded-xl flex items-center gap-1 transition"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>کار جدید</span>
+              </button>
             </div>
 
             {tasks.map((task, idx) => (
@@ -331,7 +439,7 @@ export default function DailyReportView({ userName, onReportSaved }: DailyReport
                       type="text"
                       value={task.title}
                       onChange={(e) => updateTask(idx, { title: e.target.value })}
-                      placeholder={`کار ${toPersianDigits(idx + 1)} (در صورت نیاز وارد کنید)`}
+                      placeholder={`کار ${toPersianDigits(idx + 1)}...`}
                       className={`w-full bg-transparent font-semibold text-sm focus:outline-none ${
                         task.done ? "line-through text-stone-500" : "text-stone-800"
                       }`}
@@ -358,7 +466,7 @@ export default function DailyReportView({ userName, onReportSaved }: DailyReport
               rows={3}
               value={daySummary}
               onChange={(e) => setDaySummary(e.target.value)}
-              placeholder="امروز چه بازدیدهایی انجام شد؟ چه فایل‌ها یا مشتریان جدیدی پیگیری شدند؟"
+              placeholder="امروز چه بازدیدها یا تماس‌هایی انجام شد؟"
               className="w-full px-4 py-3 rounded-xl border border-stone-200 bg-stone-50 focus:bg-white focus:border-emerald-600 focus:outline-none text-sm"
             />
           </div>
@@ -372,52 +480,58 @@ export default function DailyReportView({ userName, onReportSaved }: DailyReport
               rows={2}
               value={tomorrowPlan}
               onChange={(e) => setTomorrowPlan(e.target.value)}
-              placeholder="مهم‌ترین کارهایی که فردا باید پیگیری شود..."
+              placeholder="مهم‌ترین کارهای فردا..."
               className="w-full px-4 py-3 rounded-xl border border-stone-200 bg-stone-50 focus:bg-white focus:border-emerald-600 focus:outline-none text-sm"
             />
           </div>
 
-          {/* Efficiency 1-10 Interactive Progress Bar */}
-          <div className="bg-stone-50 rounded-2xl p-4 border border-stone-200/80 space-y-3">
+          {/* Attractive Scroll / Slider Bar for Efficiency 1-10 */}
+          <div className="bg-gradient-to-br from-stone-50 to-emerald-50/40 rounded-2xl p-4 border border-stone-200/80 space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-sm font-bold text-stone-800">امتیاز بهره‌وری امروز</span>
-              <span className="text-sm font-extrabold text-emerald-700">
-                {toPersianDigits(efficiencyScore)} از ۱۰ — {efficiencyLabel}
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-emerald-200 text-xs font-black text-emerald-800 shadow-xs">
+                <span>{efficiencyEmoji}</span>
+                <span>{toPersianDigits(efficiencyScore)} از ۱۰</span>
+                <span className="text-stone-400">•</span>
+                <span className="font-bold text-emerald-700">{efficiencyLabel}</span>
               </span>
             </div>
 
-            {/* Progress Bar Visual */}
-            <div className="w-full h-3 bg-stone-200 rounded-full overflow-hidden">
+            {/* Interactive Range Slider */}
+            <div dir="ltr" className="relative pt-2 pb-1">
+              <div className="w-full h-3.5 bg-stone-200 rounded-full overflow-hidden">
+                <div
+                  className={`h-full rounded-full transition-all duration-150 ${
+                    efficiencyScore >= 8
+                      ? "bg-gradient-to-r from-emerald-500 to-emerald-600"
+                      : efficiencyScore >= 5
+                      ? "bg-gradient-to-r from-amber-400 to-amber-500"
+                      : "bg-gradient-to-r from-rose-400 to-rose-500"
+                  }`}
+                  style={{ width: `${sliderPercent}%` }}
+                />
+              </div>
+              <input
+                type="range"
+                min={1}
+                max={10}
+                step={1}
+                value={efficiencyScore}
+                onChange={(e) => setEfficiencyScore(Number(e.target.value))}
+                aria-label="امتیاز بهره‌وری روز"
+                className="w-full h-6 opacity-0 cursor-pointer absolute inset-0 top-1"
+              />
+              {/* Custom visual thumb */}
               <div
-                className={`h-full transition-all duration-300 rounded-full ${
-                  efficiencyScore >= 8
-                    ? "bg-emerald-600"
-                    : efficiencyScore >= 5
-                    ? "bg-amber-500"
-                    : "bg-rose-500"
-                }`}
-                style={{ width: `${efficiencyScore * 10}%` }}
+                className="pointer-events-none absolute top-0.5 -translate-x-1/2 w-6 h-6 rounded-full bg-white border-4 border-emerald-600 shadow-md transition-all duration-150"
+                style={{ left: `${sliderPercent}%` }}
               />
             </div>
 
-            {/* 1..10 Selectable Buttons */}
-            <div className="grid grid-cols-10 gap-1 pt-1">
-              {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((num) => (
-                <button
-                  key={num}
-                  type="button"
-                  onClick={() => setEfficiencyScore(num)}
-                  className={`py-2 rounded-lg text-xs font-extrabold transition ${
-                    efficiencyScore === num
-                      ? "bg-emerald-700 text-white shadow-sm scale-105"
-                      : num <= efficiencyScore
-                      ? "bg-emerald-100 text-emerald-800"
-                      : "bg-white border border-stone-200 text-stone-600"
-                  }`}
-                >
-                  {toPersianDigits(num)}
-                </button>
-              ))}
+            <div className="flex justify-between text-[11px] font-bold text-stone-400 px-0.5">
+              <span>۱ (ضعیف)</span>
+              <span>۵ (متوسط)</span>
+              <span>۱۰ (فوق‌العاده)</span>
             </div>
           </div>
 
@@ -425,7 +539,7 @@ export default function DailyReportView({ userName, onReportSaved }: DailyReport
           <div>
             <label className="flex items-center gap-1.5 text-sm font-bold text-stone-800 mb-2">
               <Clock className="w-4 h-4 text-indigo-600" />
-              <span>ساعت خروج / پایان کار</span>
+              <span>ساعت خروج</span>
             </label>
             <div className="flex items-center gap-2">
               <input

@@ -70,6 +70,25 @@ export async function PATCH(request: Request) {
     }
 
     const db = getDb();
+    if (body.name !== undefined && String(body.name).trim()) {
+      db.prepare("UPDATE users SET name = ? WHERE id = ?").run(String(body.name).trim(), targetId);
+    }
+    if (body.username !== undefined && String(body.username).trim()) {
+      const nextUsername = String(body.username).trim().toLowerCase();
+      const dup = db
+        .prepare("SELECT id FROM users WHERE LOWER(username) = ? AND id != ?")
+        .get(nextUsername, targetId);
+      if (dup) {
+        return NextResponse.json({ error: "این نام کاربری قبلاً ثبت شده است." }, { status: 409 });
+      }
+      db.prepare("UPDATE users SET username = ? WHERE id = ?").run(nextUsername, targetId);
+    }
+    if (body.phone !== undefined) {
+      db.prepare("UPDATE users SET phone = ? WHERE id = ?").run(String(body.phone).trim(), targetId);
+    }
+    if (body.role === "admin" || body.role === "worker") {
+      db.prepare("UPDATE users SET role = ? WHERE id = ?").run(body.role, targetId);
+    }
     if (typeof body.active === "boolean") {
       db.prepare("UPDATE users SET active = ? WHERE id = ?").run(body.active ? 1 : 0, targetId);
     }
@@ -89,5 +108,30 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ ok: true });
   } catch {
     return NextResponse.json({ error: "خطا در بروزرسانی کاربر." }, { status: 500 });
+  }
+}
+
+export async function DELETE(request: Request) {
+  const user = await getCurrentUser();
+  if (!user || user.role !== "admin") {
+    return NextResponse.json({ error: "دسترسی غیرمجاز." }, { status: 403 });
+  }
+
+  try {
+    const { searchParams } = new URL(request.url);
+    const idParam = searchParams.get("id");
+    const targetId = Number(idParam);
+    if (!targetId) {
+      return NextResponse.json({ error: "شناسه کاربر نامعتبر است." }, { status: 400 });
+    }
+    if (targetId === user.id) {
+      return NextResponse.json({ error: "نمی‌توانید حساب کاربری خودتان را حذف کنید." }, { status: 400 });
+    }
+
+    const db = getDb();
+    db.prepare("DELETE FROM users WHERE id = ?").run(targetId);
+    return NextResponse.json({ ok: true });
+  } catch {
+    return NextResponse.json({ error: "خطا در حذف کاربر." }, { status: 500 });
   }
 }

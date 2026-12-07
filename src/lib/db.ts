@@ -194,23 +194,31 @@ function seedDatabase(db: DatabaseSync) {
       ];
       const eff = Math.min(10, Math.max(6, workers[idx].effBase - (d % 2)));
       const entering = idx === 0 ? "08:50" : idx === 1 ? "09:10" : "09:35";
+      const goalText = sampleGoals[(idx + d) % sampleGoals.length];
+      const summaryText =
+        "بازدیدهای خوبی انجام شد و فایل‌های جدید باغ‌ویلا در محدوده کردزار و فردوسیه پیگیری گردید.";
+      const tomorrowText = "پیگیری نهایی مشتری بازدید امروز و تماس با مالکین جدید";
       const pts = calculateDailyReportPoints({
         hasMorningPlan: true,
+        mainGoal: goalText,
         enteringTime: entering,
         tasks,
         hasNightReport: true,
+        daySummary: summaryText,
+        tomorrowPlan: tomorrowText,
+        exitingTime: "18:30",
         efficiencyScore: eff,
       });
 
       insertReport.run(
         uid,
         dateIso,
-        sampleGoals[(idx + d) % sampleGoals.length],
+        goalText,
         JSON.stringify(tasks),
         entering,
         `${dateIso}T${entering}:00`,
-        "بازدیدهای خوبی انجام شد و فایل‌های جدید باغ‌ویلا در محدوده کردزار و فردوسیه پیگیری گردید.",
-        "پیگیری نهایی مشتری بازدید امروز و تماس با مالکین جدید",
+        summaryText,
+        tomorrowText,
         eff,
         "18:30",
         `${dateIso}T18:30:00`,

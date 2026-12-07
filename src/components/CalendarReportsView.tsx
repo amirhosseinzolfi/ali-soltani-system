@@ -1,8 +1,19 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { ChevronRight, ChevronLeft, Calendar as CalendarIcon, CheckCircle2, Circle, Clock } from "lucide-react";
 import {
+  ChevronRight,
+  ChevronLeft,
+  Calendar as CalendarIcon,
+  CheckCircle2,
+  Circle,
+  Clock,
+  Flame,
+  Award,
+  Check,
+} from "lucide-react";
+import {
+  addDaysISO,
   buildJalaliMonthGrid,
   formatJalaliFull,
   getTehranDateISO,
@@ -101,6 +112,43 @@ export default function CalendarReportsView({
 
   const selectedDayReports = reportsByDate.get(selectedIso) || [];
 
+  // Monthly habit, streak & score summary
+  const monthStats = useMemo(() => {
+    const completeDays = new Set<string>();
+    let totalPoints = 0;
+    let effSum = 0;
+    let effCount = 0;
+
+    for (const r of reports) {
+      totalPoints += r.points_earned || 0;
+      if (r.night_submitted_at) completeDays.add(r.report_date);
+      if (typeof r.efficiency_score === "number") {
+        effSum += r.efficiency_score;
+        effCount += 1;
+      }
+    }
+
+    // Streak calculation within loaded reports
+    const activeDates = new Set(
+      reports
+        .filter((r) => r.morning_submitted_at || r.night_submitted_at)
+        .map((r) => r.report_date)
+    );
+    let streak = 0;
+    let cursor = activeDates.has(todayIso) ? todayIso : addDaysISO(todayIso, -1);
+    while (activeDates.has(cursor)) {
+      streak += 1;
+      cursor = addDaysISO(cursor, -1);
+    }
+
+    return {
+      completeCount: completeDays.size,
+      totalPoints,
+      avgEff: effCount > 0 ? (effSum / effCount).toFixed(1) : "—",
+      streak,
+    };
+  }, [reports, todayIso]);
+
   function prevMonth() {
     if (jm === 1) {
       setJy((y) => y - 1);
@@ -121,6 +169,37 @@ export default function CalendarReportsView({
 
   return (
     <div className="space-y-4">
+      {/* Habit, Streak & Score Summary Strip */}
+      <div className="grid grid-cols-3 gap-2">
+        <div className="bg-white rounded-2xl p-3 border border-orange-200/80 shadow-xs text-center">
+          <div className="flex items-center justify-center gap-1 text-orange-600 text-[11px] font-bold">
+            <Flame className="w-3.5 h-3.5" />
+            <span>استریک</span>
+          </div>
+          <div className="text-base font-black text-stone-900 mt-0.5">
+            {toPersianDigits(monthStats.streak)} روز
+          </div>
+        </div>
+        <div className="bg-white rounded-2xl p-3 border border-emerald-200/80 shadow-xs text-center">
+          <div className="flex items-center justify-center gap-1 text-emerald-700 text-[11px] font-bold">
+            <CheckCircle2 className="w-3.5 h-3.5" />
+            <span>روز کامل</span>
+          </div>
+          <div className="text-base font-black text-stone-900 mt-0.5">
+            {toPersianDigits(monthStats.completeCount)} روز
+          </div>
+        </div>
+        <div className="bg-white rounded-2xl p-3 border border-amber-200/80 shadow-xs text-center">
+          <div className="flex items-center justify-center gap-1 text-amber-600 text-[11px] font-bold">
+            <Award className="w-3.5 h-3.5" />
+            <span>امتیاز ماه</span>
+          </div>
+          <div className="text-base font-black text-stone-900 mt-0.5">
+            {toPersianDigits(monthStats.totalPoints)}
+          </div>
+        </div>
+      </div>
+
       {/* Header + Filter */}
       <div className="bg-white rounded-3xl p-4 shadow-sm border border-stone-200/80 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -194,28 +273,32 @@ export default function CalendarReportsView({
                 key={cell.isoDate}
                 type="button"
                 onClick={() => setSelectedIso(cell.isoDate)}
-                className={`relative h-11 rounded-xl flex flex-col items-center justify-center text-xs font-bold transition ${
+                className={`relative h-12 rounded-xl flex flex-col items-center justify-center text-xs font-bold transition ${
                   isSelected
                     ? "bg-emerald-700 text-white shadow-sm"
+                    : hasComplete
+                    ? "bg-emerald-50 text-emerald-900 border border-emerald-200/80"
+                    : hasMorning
+                    ? "bg-amber-50 text-amber-900 border border-amber-200/80"
                     : cell.isToday
-                    ? "bg-amber-50 text-amber-900 border border-amber-300"
+                    ? "bg-stone-100 text-stone-900 border border-stone-300"
                     : "hover:bg-stone-100 text-stone-700"
                 }`}
               >
                 <span>{toPersianDigits(cell.jd)}</span>
-                {dayReports.length > 0 && (
-                  <span
-                    className={`w-1.5 h-1.5 rounded-full mt-0.5 ${
-                      isSelected
-                        ? "bg-white"
-                        : hasComplete
-                        ? "bg-emerald-500"
-                        : hasMorning
-                        ? "bg-amber-500"
-                        : "bg-stone-300"
+                {hasComplete ? (
+                  <Check
+                    className={`w-3 h-3 mt-0.5 ${
+                      isSelected ? "text-emerald-200" : "text-emerald-600"
                     }`}
                   />
-                )}
+                ) : hasMorning ? (
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full mt-1 ${
+                      isSelected ? "bg-white" : "bg-amber-500"
+                    }`}
+                  />
+                ) : null}
               </button>
             );
           })}

@@ -50,28 +50,57 @@ export interface ReportTask {
 
 export function calculateDailyReportPoints(params: {
   hasMorningPlan: boolean;
+  mainGoal?: string;
   enteringTime: string;
   tasks: ReportTask[];
   hasNightReport: boolean;
+  daySummary?: string;
+  tomorrowPlan?: string;
+  exitingTime?: string;
   efficiencyScore: number | null;
 }): number {
   let pts = 0;
-  if (params.hasMorningPlan) {
-    pts += 15;
-    if (params.enteringTime && params.enteringTime <= "09:30") {
+
+  const validTasks = params.tasks.filter((t) => t.title.trim().length > 0);
+  const doneTasks = validTasks.filter((t) => t.done);
+  const notedTasks = validTasks.filter((t) => t.note && t.note.trim().length > 0);
+
+  // Morning fields (rational field-based)
+  if (params.mainGoal && params.mainGoal.trim().length > 0) {
+    pts += 10;
+  }
+  if (params.enteringTime && params.enteringTime.trim().length > 0) {
+    pts += 5;
+    if (params.enteringTime <= "09:30") {
       pts += 5; // سحرخیز
     }
   }
-  const doneCount = params.tasks.filter((t) => t.title.trim() && t.done).length;
-  pts += doneCount * 10;
-  if (doneCount >= 3) {
-    pts += 5; // پاداش تکمیل ۳ کار
+  if (validTasks.length >= 3) {
+    pts += 5;
   }
-  if (params.hasNightReport) {
-    pts += 20;
-    if (params.efficiencyScore && params.efficiencyScore >= 8) {
-      pts += 10;
-    }
+
+  // Tasks execution
+  pts += doneTasks.length * 8;
+  if (validTasks.length >= 3 && doneTasks.length === validTasks.length) {
+    pts += 10; // تکمیل ۱۰۰٪ کارها
   }
+
+  // Night fields (rational field-based)
+  if (notedTasks.length > 0) {
+    pts += 5;
+  }
+  if (params.daySummary && params.daySummary.trim().length > 0) {
+    pts += 10;
+  }
+  if (params.tomorrowPlan && params.tomorrowPlan.trim().length > 0) {
+    pts += 10;
+  }
+  if (params.exitingTime && params.exitingTime.trim().length > 0) {
+    pts += 5;
+  }
+  if (params.efficiencyScore !== null && params.efficiencyScore !== undefined) {
+    pts += 5;
+  }
+
   return pts;
 }
