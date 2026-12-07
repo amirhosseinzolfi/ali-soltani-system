@@ -1,0 +1,77 @@
+export interface LevelInfo {
+  level: number;
+  title: string;
+  minPoints: number;
+  nextPoints: number | null;
+  color: string;
+  badgeEmoji: string;
+}
+
+export const LEVELS: LevelInfo[] = [
+  { level: 1, title: "مشاور تازه‌کار", minPoints: 0, nextPoints: 150, color: "bg-stone-100 text-stone-700", badgeEmoji: "🌱" },
+  { level: 2, title: "مشاور فعال", minPoints: 150, nextPoints: 350, color: "bg-emerald-100 text-emerald-800", badgeEmoji: "🌿" },
+  { level: 3, title: "متخصص باغ‌ویلا", minPoints: 350, nextPoints: 650, color: "bg-teal-100 text-teal-800", badgeEmoji: "🏡" },
+  { level: 4, title: "ستاره سلطانی", minPoints: 650, nextPoints: 1000, color: "bg-amber-100 text-amber-800", badgeEmoji: "⭐" },
+  { level: 5, title: "شریک طلایی", minPoints: 1000, nextPoints: null, color: "bg-yellow-100 text-yellow-900", badgeEmoji: "👑" },
+];
+
+export function getLevelForPoints(points: number): LevelInfo {
+  let current = LEVELS[0];
+  for (const lvl of LEVELS) {
+    if (points >= lvl.minPoints) {
+      current = lvl;
+    }
+  }
+  return current;
+}
+
+export interface BadgeDef {
+  id: string;
+  title: string;
+  description: string;
+  emoji: string;
+}
+
+export const BADGES: BadgeDef[] = [
+  { id: "early_bird", title: "سحرخیز باغ‌ویلا", description: "ثبت برنامه صبح قبل از ساعت ۹:۳۰", emoji: "🌅" },
+  { id: "streak_3", title: "استریک ۳ روزه", description: "۳ روز متوالی گزارش کامل", emoji: "🔥" },
+  { id: "streak_7", title: "استریک ۷ روزه", description: "۷ روز متوالی گزارش کامل", emoji: "⚡" },
+  { id: "high_efficiency", title: "بهره‌وری عالی", description: "کسب امتیاز بهره‌وری ۹ یا ۱۰", emoji: "🎯" },
+  { id: "task_master", title: "خوش‌قول", description: "تکمیل هر ۳ کار مهم روز", emoji: "✅" },
+  { id: "weekly_star", title: "ستاره جلسه هفتگی", description: "امتیاز ۹ یا ۱۰ در جلسه هفتگی", emoji: "🏆" },
+];
+
+export interface ReportTask {
+  id: string;
+  title: string;
+  done: boolean;
+  note: string;
+}
+
+export function calculateDailyReportPoints(params: {
+  hasMorningPlan: boolean;
+  enteringTime: string;
+  tasks: ReportTask[];
+  hasNightReport: boolean;
+  efficiencyScore: number | null;
+}): number {
+  let pts = 0;
+  if (params.hasMorningPlan) {
+    pts += 15;
+    if (params.enteringTime && params.enteringTime <= "09:30") {
+      pts += 5; // سحرخیز
+    }
+  }
+  const doneCount = params.tasks.filter((t) => t.title.trim() && t.done).length;
+  pts += doneCount * 10;
+  if (doneCount >= 3) {
+    pts += 5; // پاداش تکمیل ۳ کار
+  }
+  if (params.hasNightReport) {
+    pts += 20;
+    if (params.efficiencyScore && params.efficiencyScore >= 8) {
+      pts += 10;
+    }
+  }
+  return pts;
+}
