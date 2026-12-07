@@ -7,6 +7,7 @@ export async function POST(request: Request) {
     const body = await request.json();
     const username = String(body.username || "").trim().toLowerCase();
     const pin = String(body.pin || "").trim();
+    const rememberMe = body.rememberMe !== false;
 
     if (!username || !pin) {
       return NextResponse.json({ error: "نام کاربری و رمز ورود الزامی است." }, { status: 400 });
@@ -52,7 +53,7 @@ export async function POST(request: Request) {
       httpOnly: true,
       sameSite: "lax",
       path: "/",
-      maxAge: 60 * 60 * 24 * 30,
+      maxAge: rememberMe ? 60 * 60 * 24 * 365 : 60 * 60 * 24,
     });
 
     return response;

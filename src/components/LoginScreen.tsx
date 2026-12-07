@@ -1,7 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
-import { Trees, Lock, User, ArrowLeft, Sparkles } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import { Trees, Lock, User, ArrowLeft, Sparkles, Check } from "lucide-react";
+
+const SAVED_CREDS_KEY = "soltani_saved_credentials";
 
 interface QuickAccount {
   id: number;
@@ -20,22 +22,46 @@ interface LoginScreenProps {
 export default function LoginScreen({ quickAccounts, onLoginSuccess }: LoginScreenProps) {
   const [username, setUsername] = useState("");
   const [pin, setPin] = useState("");
+  const [rememberMe, setRememberMe] = useState(true);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  async function submitLogin(u: string, p: string) {
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(SAVED_CREDS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed.username) setUsername(parsed.username);
+        if (parsed.pin) setPin(parsed.pin);
+        setRememberMe(true);
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  async function submitLogin(u: string, p: string, remember: boolean = rememberMe) {
     setError("");
     setLoading(true);
     try {
       const res = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username: u, pin: p }),
+        body: JSON.stringify({ username: u, pin: p, rememberMe: remember }),
       });
       const data = await res.json();
       if (!res.ok) {
         setError(data.error || "خطا در ورود");
         return;
+      }
+      try {
+        if (remember) {
+          localStorage.setItem(SAVED_CREDS_KEY, JSON.stringify({ username: u, pin: p }));
+        } else {
+          localStorage.removeItem(SAVED_CREDS_KEY);
+        }
+      } catch {
+        // ignore
       }
       onLoginSuccess();
     } catch {
@@ -108,6 +134,23 @@ export default function LoginScreen({ quickAccounts, onLoginSuccess }: LoginScre
                 />
               </div>
             </div>
+
+            <button
+              type="button"
+              onClick={() => setRememberMe((v) => !v)}
+              className="flex items-center gap-2.5 text-xs font-semibold text-stone-700 select-none"
+            >
+              <span
+                className={`w-5 h-5 rounded-lg flex items-center justify-center border transition ${
+                  rememberMe
+                    ? "bg-emerald-700 border-emerald-700 text-white"
+                    : "bg-stone-50 border-stone-300 text-transparent"
+                }`}
+              >
+                <Check className="w-3.5 h-3.5" />
+              </span>
+              <span>مرا به خاطر بسپار (ذخیره رمز و ماندگار بودن ورود)</span>
+            </button>
 
             {error && (
               <div className="text-xs font-medium text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2.5">
