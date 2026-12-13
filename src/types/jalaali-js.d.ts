@@ -5,3 +5,4 @@ declare module "jalaali-js" {
   export function isLeapJalaaliYear(jy: number): boolean;
   export function jalaaliMonthLength(jy: number, jm: number): number;
 }
+

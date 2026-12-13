@@ -146,3 +146,4 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "خطا در ثبت جلسه هفتگی." }, { status: 500 });
   }
 }
+

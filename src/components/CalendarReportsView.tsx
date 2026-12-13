@@ -11,6 +11,9 @@ import {
   Flame,
   Award,
   Check,
+  Plus,
+  Trash2,
+  StickyNote,
 } from "lucide-react";
 import {
   addDaysISO,
@@ -45,6 +48,16 @@ export interface ReportRow {
   points_earned: number;
 }
 
+interface CalendarItemRow {
+  id: number;
+  user_id: number;
+  user_name?: string;
+  item_date: string;
+  kind: "task" | "note";
+  content: string;
+  done: number;
+}
+
 interface WorkerOption {
   id: number;
   name: string;
@@ -52,12 +65,14 @@ interface WorkerOption {
 
 interface CalendarReportsViewProps {
   isAdmin: boolean;
+  currentUserId?: number;
   workers?: WorkerOption[];
   initialUserId?: string;
 }
 
 export default function CalendarReportsView({
   isAdmin,
+  currentUserId,
   workers = [],
   initialUserId = "all",
 }: CalendarReportsViewProps) {
@@ -69,7 +84,13 @@ export default function CalendarReportsView({
   const [selectedIso, setSelectedIso] = useState(todayIso);
   const [selectedUserId, setSelectedUserId] = useState(isAdmin ? initialUserId : "self");
   const [reports, setReports] = useState<ReportRow[]>([]);
+  const [calendarItems, setCalendarItems] = useState<CalendarItemRow[]>([]);
   const [loading, setLoading] = useState(true);
+
+  // Add task/note form for selected day
+  const [newKind, setNewKind] = useState<"task" | "note">("task");
+  const [newContent, setNewContent] = useState("");
+  const [addingItem, setAddingItem] = useState(false);
 
   const monthStartIso = useMemo(() => jalaliToIso(jy, jm, 1), [jy, jm]);
   const monthEndIso = useMemo(
@@ -77,26 +98,74 @@ export default function CalendarReportsView({
     [jy, jm]
   );
 
-  useEffect(() => {
-    async function loadMonth() {
-      setLoading(true);
-      try {
-        const params = new URLSearchParams({
-          start: monthStartIso,
-          end: monthEndIso,
-        });
-        if (isAdmin && selectedUserId !== "all") {
-          params.set("userId", selectedUserId);
-        }
-        const res = await fetch(`/api/reports?${params.toString()}`);
-        const data = await res.json();
-        setReports(data.reports || []);
-      } finally {
-        setLoading(false);
+  async function loadMonth() {
+    setLoading(true);
+    try {
+      const params = new URLSearchParams({
+        start: monthStartIso,
+        end: monthEndIso,
+      });
+      if (isAdmin && selectedUserId !== "all") {
+        params.set("userId", selectedUserId);
       }
+      const [repRes, itemRes] = await Promise.all([
+        fetch(`/api/reports?${params.toString()}`),
+        fetch(`/api/calendar-items?${params.toString()}`),
+      ]);
+      const repData = await repRes.json();
+      const itemData = await itemRes.json();
+      setReports(repData.reports || []);
+      setCalendarItems(itemData.items || []);
+    } finally {
+      setLoading(false);
     }
+  }
+
+  useEffect(() => {
     loadMonth();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [monthStartIso, monthEndIso, isAdmin, selectedUserId]);
+
+  async function handleAddCalendarItem(e: React.FormEvent) {
+    e.preventDefault();
+    if (!newContent.trim()) return;
+    setAddingItem(true);
+    try {
+      const res = await fetch("/api/calendar-items", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          item_date: selectedIso,
+          kind: newKind,
+          content: newContent.trim(),
+        }),
+      });
+      if (res.ok) {
+        setNewContent("");
+        await loadMonth();
+      }
+    } finally {
+      setAddingItem(false);
+    }
+  }
+
+  async function toggleCalendarItem(item: CalendarItemRow) {
+    await fetch("/api/calendar-items", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: item.id, done: item.done !== 1 }),
+    });
+    setCalendarItems((prev) =>
+      prev.map((it) => (it.id === item.id ? { ...it, done: item.done === 1 ? 0 : 1 } : it))
+    );
+  }
+
+  async function deleteCalendarItem(id: number) {
+    const res = await fetch(`/api/calendar-items?id=${id}`, { method: "DELETE" });
+    if (res.ok) {
+      setCalendarItems((prev) => prev.filter((it) => it.id !== id));
+    }
+  }
 
   const { leadingEmpty, days } = useMemo(() => buildJalaliMonthGrid(jy, jm), [jy, jm]);
 
@@ -110,7 +179,18 @@ export default function CalendarReportsView({
     return map;
   }, [reports]);
 
+  const itemsByDate = useMemo(() => {
+    const map = new Map<string, CalendarItemRow[]>();
+    for (const item of calendarItems) {
+      const arr = map.get(item.item_date) || [];
+      arr.push(item);
+      map.set(item.item_date, arr);
+    }
+    return map;
+  }, [calendarItems]);
+
   const selectedDayReports = reportsByDate.get(selectedIso) || [];
+  const selectedDayItems = itemsByDate.get(selectedIso) || [];
 
   // Monthly habit, streak & score summary
   const monthStats = useMemo(() => {
@@ -264,8 +344,10 @@ export default function CalendarReportsView({
 
           {days.map((cell) => {
             const dayReports = reportsByDate.get(cell.isoDate) || [];
+            const dayItems = itemsByDate.get(cell.isoDate) || [];
             const hasComplete = dayReports.some((r) => r.night_submitted_at);
             const hasMorning = dayReports.some((r) => r.morning_submitted_at);
+            const hasItems = dayItems.length > 0;
             const isSelected = cell.isoDate === selectedIso;
 
             return (
@@ -280,31 +362,42 @@ export default function CalendarReportsView({
                     ? "bg-emerald-50 text-emerald-900 border border-emerald-200/80"
                     : hasMorning
                     ? "bg-amber-50 text-amber-900 border border-amber-200/80"
+                    : hasItems
+                    ? "bg-sky-50 text-sky-900 border border-sky-200/80"
                     : cell.isToday
                     ? "bg-stone-100 text-stone-900 border border-stone-300"
                     : "hover:bg-stone-100 text-stone-700"
                 }`}
               >
                 <span>{toPersianDigits(cell.jd)}</span>
-                {hasComplete ? (
-                  <Check
-                    className={`w-3 h-3 mt-0.5 ${
-                      isSelected ? "text-emerald-200" : "text-emerald-600"
-                    }`}
-                  />
-                ) : hasMorning ? (
-                  <span
-                    className={`w-1.5 h-1.5 rounded-full mt-1 ${
-                      isSelected ? "bg-white" : "bg-amber-500"
-                    }`}
-                  />
-                ) : null}
+                <div className="flex items-center gap-0.5 mt-0.5">
+                  {hasComplete ? (
+                    <Check
+                      className={`w-3 h-3 ${
+                        isSelected ? "text-emerald-200" : "text-emerald-600"
+                      }`}
+                    />
+                  ) : hasMorning ? (
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full ${
+                        isSelected ? "bg-white" : "bg-amber-500"
+                      }`}
+                    />
+                  ) : null}
+                  {hasItems && (
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full ${
+                        isSelected ? "bg-sky-200" : "bg-sky-500"
+                      }`}
+                    />
+                  )}
+                </div>
               </button>
             );
           })}
         </div>
 
-        <div className="flex items-center justify-center gap-4 pt-1 text-[11px] text-stone-500">
+        <div className="flex flex-wrap items-center justify-center gap-4 pt-1 text-[11px] text-stone-500">
           <span className="flex items-center gap-1.5">
             <span className="w-2 h-2 rounded-full bg-emerald-500" />
             گزارش کامل
@@ -313,7 +406,128 @@ export default function CalendarReportsView({
             <span className="w-2 h-2 rounded-full bg-amber-500" />
             فقط برنامه صبح
           </span>
+          <span className="flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-sky-500" />
+            یادداشت / کار
+          </span>
         </div>
+      </div>
+
+      {/* Selected Day Tasks & Notes (Past or Future) */}
+      <div className="bg-white rounded-3xl p-4 shadow-sm border border-stone-200/80 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 text-sm font-extrabold text-stone-900">
+            <StickyNote className="w-4 h-4 text-sky-600" />
+            <span>کارها و یادداشت‌های {formatJalaliFull(selectedIso)}</span>
+          </div>
+          <div className="flex items-center gap-1 bg-stone-100 p-1 rounded-xl">
+            <button
+              type="button"
+              onClick={() => setNewKind("task")}
+              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${
+                newKind === "task" ? "bg-white text-emerald-800 shadow-xs" : "text-stone-500"
+              }`}
+            >
+              کار
+            </button>
+            <button
+              type="button"
+              onClick={() => setNewKind("note")}
+              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${
+                newKind === "note" ? "bg-white text-sky-800 shadow-xs" : "text-stone-500"
+              }`}
+            >
+              یادداشت
+            </button>
+          </div>
+        </div>
+
+        <form onSubmit={handleAddCalendarItem} className="flex items-center gap-2">
+          <input
+            type="text"
+            value={newContent}
+            onChange={(e) => setNewContent(e.target.value)}
+            placeholder={
+              newKind === "task"
+                ? "افزودن کار برای این روز (مثلاً بازدید باغ کردزار)..."
+                : "افزودن یادداشت برای این روز..."
+            }
+            className="flex-1 px-3.5 py-2.5 rounded-xl border border-stone-200 bg-stone-50 focus:bg-white focus:border-emerald-600 focus:outline-none text-xs"
+          />
+          <button
+            type="submit"
+            disabled={addingItem || !newContent.trim()}
+            className="px-3.5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white text-xs font-bold flex items-center gap-1 shrink-0 transition"
+          >
+            <Plus className="w-4 h-4" />
+            <span>افزودن</span>
+          </button>
+        </form>
+
+        {selectedDayItems.length > 0 && (
+          <div className="space-y-1.5 pt-1">
+            {selectedDayItems.map((item) => {
+              const canModify = !currentUserId || item.user_id === currentUserId || isAdmin;
+              return (
+                <div
+                  key={item.id}
+                  className={`flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 border text-xs ${
+                    item.kind === "note"
+                      ? "bg-sky-50/60 border-sky-200/70"
+                      : item.done === 1
+                      ? "bg-emerald-50/50 border-emerald-200/70"
+                      : "bg-stone-50 border-stone-200/70"
+                  }`}
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    {item.kind === "task" ? (
+                      <button
+                        type="button"
+                        disabled={!canModify}
+                        onClick={() => toggleCalendarItem(item)}
+                        className="shrink-0"
+                        aria-label="تغییر وضعیت کار"
+                      >
+                        {item.done === 1 ? (
+                          <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                        ) : (
+                          <Circle className="w-4 h-4 text-stone-400" />
+                        )}
+                      </button>
+                    ) : (
+                      <StickyNote className="w-4 h-4 text-sky-600 shrink-0" />
+                    )}
+                    <span
+                      className={`truncate ${
+                        item.kind === "task" && item.done === 1
+                          ? "line-through text-stone-400"
+                          : "text-stone-800 font-medium"
+                      }`}
+                    >
+                      {item.content}
+                    </span>
+                    {isAdmin && item.user_name && (
+                      <span className="text-[10px] text-stone-400 shrink-0">
+                        ({item.user_name})
+                      </span>
+                    )}
+                  </div>
+
+                  {canModify && (
+                    <button
+                      type="button"
+                      onClick={() => deleteCalendarItem(item.id)}
+                      className="p-1 rounded-lg text-stone-400 hover:text-rose-600 hover:bg-rose-50 transition shrink-0"
+                      aria-label="حذف"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* Selected Day Details */}

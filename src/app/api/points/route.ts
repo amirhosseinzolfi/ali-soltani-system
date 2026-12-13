@@ -29,3 +29,4 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "خطا در ثبت امتیاز تشویقی." }, { status: 500 });
   }
 }
+

@@ -94,6 +94,17 @@ export function getDb(): DatabaseSync {
       FOREIGN KEY(session_id) REFERENCES weekly_sessions(id) ON DELETE CASCADE,
       FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
     );
+
+    CREATE TABLE IF NOT EXISTS calendar_items (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      item_date TEXT NOT NULL,
+      kind TEXT NOT NULL CHECK(kind IN ('task', 'note')) DEFAULT 'task',
+      content TEXT NOT NULL,
+      done INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
   `);
 
   const countRow = db.prepare("SELECT COUNT(*) as cnt FROM users").get() as { cnt: number };

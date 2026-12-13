@@ -154,3 +154,4 @@ export function getLeaderboard(): LeaderboardEntry[] {
   entries.sort((a, b) => b.totalPoints - a.totalPoints || b.avgEfficiency - a.avgEfficiency);
   return entries;
 }
+

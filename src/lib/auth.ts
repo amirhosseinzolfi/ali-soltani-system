@@ -56,3 +56,4 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
 export function getSessionCookieName(): string {
   return SESSION_COOKIE;
 }
+

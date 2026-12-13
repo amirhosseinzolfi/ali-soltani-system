@@ -351,3 +351,4 @@ export default function WeeklySessionsView({ isAdmin }: WeeklySessionsViewProps)
     </div>
   );
 }
+

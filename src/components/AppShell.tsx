@@ -95,6 +95,7 @@ export default function AppShell() {
   const navItems = isAdmin
     ? [
         { id: "dashboard", label: "داشبورد", icon: LayoutDashboard },
+        { id: "report", label: "گزارش من", icon: ClipboardCheck },
         { id: "calendar", label: "گزارش‌ها", icon: Calendar },
         { id: "ranking", label: "رتبه‌بندی", icon: Trophy },
         { id: "sessions", label: "جلسات", icon: Users },
@@ -162,7 +163,7 @@ export default function AppShell() {
 
       {/* Main Content */}
       <main className="max-w-3xl mx-auto px-4 pt-4">
-        {!isAdmin && activeTab === "report" && <DailyReportView userName={user.name} />}
+        {activeTab === "report" && <DailyReportView userName={user.name} />}
 
         {isAdmin && activeTab === "dashboard" && (
           <AdminDashboardView
@@ -177,6 +178,7 @@ export default function AppShell() {
         {activeTab === "calendar" && (
           <CalendarReportsView
             isAdmin={isAdmin}
+            currentUserId={user.id}
             workers={workerList}
             initialUserId={inspectWorkerId}
           />
@@ -202,7 +204,7 @@ export default function AppShell() {
                 key={item.id}
                 type="button"
                 onClick={() => setActiveTab(item.id)}
-                className={`flex flex-col items-center justify-center py-1.5 px-2.5 rounded-xl min-w-[60px] transition ${
+                className={`flex-1 min-w-0 flex flex-col items-center justify-center py-1.5 px-1 rounded-xl transition ${
                   active ? "text-emerald-700" : "text-stone-500"
                 }`}
               >
@@ -224,3 +226,4 @@ export default function AppShell() {
     </div>
   );
 }
+
