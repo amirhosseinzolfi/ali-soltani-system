@@ -7,7 +7,6 @@ import {
   Clock,
   CheckCircle2,
   Circle,
-  Sparkles,
   Target,
   Save,
   Award,

@@ -4,32 +4,7 @@ import React, { useEffect, useState } from "react";
 import { Trophy, Flame, Award, PlusCircle, Sparkles, Crown } from "lucide-react";
 import { BADGES } from "@/lib/gamification";
 import { toPersianDigits } from "@/lib/jalali";
-
-interface LeaderboardEntry {
-  id: number;
-  name: string;
-  username: string;
-  specialty: string;
-  avatar_color: string;
-  totalPoints: number;
-  reportPoints: number;
-  bonusPoints: number;
-  reportsCount: number;
-  nightReportsCount: number;
-  tasksDone: number;
-  avgEfficiency: number;
-  streak: number;
-  level: {
-    level: number;
-    title: string;
-    minPoints: number;
-    nextPoints: number | null;
-    color: string;
-    badgeEmoji: string;
-  };
-  badges: string[];
-  todayStatus: "complete" | "morning_only" | "none";
-}
+import { LeaderboardEntry } from "@/types/app";
 
 interface BonusEvent {
   id: number;

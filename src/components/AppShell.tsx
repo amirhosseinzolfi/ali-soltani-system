@@ -18,25 +18,7 @@ import LeaderboardView from "./LeaderboardView";
 import WeeklySessionsView from "./WeeklySessionsView";
 import AdminDashboardView from "./AdminDashboardView";
 import TeamManagementView from "./TeamManagementView";
-
-interface AuthUser {
-  id: number;
-  name: string;
-  username: string;
-  role: "admin" | "worker";
-  phone: string;
-  specialty: string;
-  avatar_color: string;
-}
-
-interface QuickAccount {
-  id: number;
-  name: string;
-  username: string;
-  role: "admin" | "worker";
-  specialty: string;
-  avatar_color: string;
-}
+import { AuthUser, QuickAccount } from "@/types/app";
 
 export default function AppShell() {
   const [user, setUser] = useState<AuthUser | null>(null);

@@ -27,36 +27,9 @@ import {
   toPersianDigits,
 } from "@/lib/jalali";
 import { jalaaliMonthLength } from "jalaali-js";
-import { ReportTask } from "@/lib/gamification";
+import { CalendarItemRow, ReportRow } from "@/types/app";
 
-export interface ReportRow {
-  id: number;
-  user_id: number;
-  user_name: string;
-  specialty?: string;
-  avatar_color?: string;
-  report_date: string;
-  main_goal: string;
-  tasks: ReportTask[];
-  entering_time: string;
-  morning_submitted_at: string;
-  day_summary: string;
-  tomorrow_plan: string;
-  efficiency_score: number | null;
-  exiting_time: string;
-  night_submitted_at: string;
-  points_earned: number;
-}
-
-interface CalendarItemRow {
-  id: number;
-  user_id: number;
-  user_name?: string;
-  item_date: string;
-  kind: "task" | "note";
-  content: string;
-  done: number;
-}
+export type { ReportRow };
 
 interface WorkerOption {
   id: number;

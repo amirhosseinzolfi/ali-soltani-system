@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { getDb } from "@/lib/db";
-import { ReportTask } from "@/lib/gamification";
+import { parseTasksJson } from "@/lib/gamification";
 import { addDaysISO, getTehranDateISO } from "@/lib/jalali";
 
 export async function GET(request: Request) {
@@ -38,12 +38,8 @@ export async function GET(request: Request) {
       let effSum = 0;
       let effCnt = 0;
       for (const r of wr) {
-        try {
-          const parsed = JSON.parse(r.tasks_json || "[]") as ReportTask[];
-          tasksDone += parsed.filter((t) => t.title?.trim() && t.done).length;
-        } catch {
-          // ignore
-        }
+        const parsed = parseTasksJson(r.tasks_json);
+        tasksDone += parsed.filter((t) => t.title?.trim() && t.done).length;
         if (typeof r.efficiency_score === "number") {
           effSum += r.efficiency_score;
           effCnt += 1;

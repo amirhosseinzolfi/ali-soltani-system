@@ -1,7 +1,12 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { getDb } from "@/lib/db";
-import { calculateDailyReportPoints, ReportTask } from "@/lib/gamification";
+import {
+  calculateDailyReportPoints,
+  computeConsecutiveStreak,
+  parseTasksJson,
+  ReportTask,
+} from "@/lib/gamification";
 import { addDaysISO, getTehranDateISO } from "@/lib/jalali";
 
 function getUserStreak(userId: number, todayIso: string): number {
@@ -11,14 +16,7 @@ function getUserStreak(userId: number, todayIso: string): number {
       "SELECT report_date FROM daily_reports WHERE user_id = ? AND (morning_submitted_at != '' OR night_submitted_at != '')"
     )
     .all(userId) as Array<{ report_date: string }>;
-  const dates = new Set(rows.map((r) => r.report_date));
-  let streak = 0;
-  let cursor = dates.has(todayIso) ? todayIso : addDaysISO(todayIso, -1);
-  while (dates.has(cursor)) {
-    streak += 1;
-    cursor = addDaysISO(cursor, -1);
-  }
-  return streak;
+  return computeConsecutiveStreak(new Set(rows.map((r) => r.report_date)), todayIso, addDaysISO);
 }
 
 export async function GET(request: Request) {
@@ -63,15 +61,7 @@ export async function GET(request: Request) {
   query += " ORDER BY r.report_date DESC, r.updated_at DESC";
 
   const rows = db.prepare(query).all(...params) as Array<Record<string, unknown>>;
-  const formatted = rows.map((row) => {
-    let tasks: ReportTask[] = [];
-    try {
-      tasks = JSON.parse(String(row.tasks_json || "[]"));
-    } catch {
-      tasks = [];
-    }
-    return { ...row, tasks };
-  });
+  const formatted = rows.map((row) => ({ ...row, tasks: parseTasksJson(row.tasks_json) }));
 
   return NextResponse.json({ reports: formatted, todayIso: getTehranDateISO() });
 }
@@ -93,12 +83,7 @@ export async function POST(request: Request) {
       .get(user.id, reportDate) as Record<string, unknown> | undefined;
 
     let mainGoal = String(existing?.main_goal ?? "");
-    let tasks: ReportTask[] = [];
-    try {
-      tasks = JSON.parse(String(existing?.tasks_json ?? "[]"));
-    } catch {
-      tasks = [];
-    }
+    let tasks = parseTasksJson(existing?.tasks_json);
     let enteringTime = String(existing?.entering_time ?? "");
     let morningSubmittedAt = String(existing?.morning_submitted_at ?? "");
     let daySummary = String(existing?.day_summary ?? "");

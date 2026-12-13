@@ -2,17 +2,9 @@
 
 import React, { useEffect, useState } from "react";
 import { Trees, Lock, User, ArrowLeft, Sparkles, Check } from "lucide-react";
+import { QuickAccount } from "@/types/app";
 
 const SAVED_CREDS_KEY = "soltani_saved_credentials";
-
-interface QuickAccount {
-  id: number;
-  name: string;
-  username: string;
-  role: "admin" | "worker";
-  specialty: string;
-  avatar_color: string;
-}
 
 interface LoginScreenProps {
   quickAccounts: QuickAccount[];

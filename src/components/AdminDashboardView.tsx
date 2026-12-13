@@ -3,18 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { Sun, Moon, CheckCircle2, Clock, TrendingUp, Users } from "lucide-react";
 import { formatJalaliFull, getTehranDateISO, toPersianDigits } from "@/lib/jalali";
-import { ReportRow } from "./CalendarReportsView";
-
-interface LeaderboardEntry {
-  id: number;
-  name: string;
-  specialty: string;
-  avatar_color: string;
-  totalPoints: number;
-  avgEfficiency: number;
-  streak: number;
-  todayStatus: "complete" | "morning_only" | "none";
-}
+import { LeaderboardEntry, ReportRow } from "@/types/app";
 
 interface AdminDashboardViewProps {
   adminName: string;

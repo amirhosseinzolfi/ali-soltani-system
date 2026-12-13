@@ -48,6 +48,29 @@ export interface ReportTask {
   note: string;
 }
 
+export function parseTasksJson(raw: unknown): ReportTask[] {
+  try {
+    const parsed = JSON.parse(String(raw || "[]"));
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function computeConsecutiveStreak(
+  dates: Set<string>,
+  todayIso: string,
+  addDaysFn: (iso: string, delta: number) => string
+): number {
+  let streak = 0;
+  let cursor = dates.has(todayIso) ? todayIso : addDaysFn(todayIso, -1);
+  while (dates.has(cursor)) {
+    streak += 1;
+    cursor = addDaysFn(cursor, -1);
+  }
+  return streak;
+}
+
 export function calculateDailyReportPoints(params: {
   hasMorningPlan: boolean;
   mainGoal?: string;

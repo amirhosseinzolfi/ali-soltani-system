@@ -1,35 +1,14 @@
 import { getDb } from "./db";
-import { BADGES, getLevelForPoints, LevelInfo, ReportTask } from "./gamification";
+import {
+  BADGES,
+  computeConsecutiveStreak,
+  getLevelForPoints,
+  parseTasksJson,
+} from "./gamification";
 import { addDaysISO, getTehranDateISO } from "./jalali";
+import { LeaderboardEntry } from "@/types/app";
 
-export interface LeaderboardEntry {
-  id: number;
-  name: string;
-  username: string;
-  specialty: string;
-  avatar_color: string;
-  totalPoints: number;
-  reportPoints: number;
-  bonusPoints: number;
-  reportsCount: number;
-  nightReportsCount: number;
-  tasksDone: number;
-  avgEfficiency: number;
-  streak: number;
-  level: LevelInfo;
-  badges: string[];
-  todayStatus: "complete" | "morning_only" | "none";
-}
-
-function computeStreak(reportDatesWithNight: Set<string>, todayIso: string): number {
-  let streak = 0;
-  let cursor = reportDatesWithNight.has(todayIso) ? todayIso : addDaysISO(todayIso, -1);
-  while (reportDatesWithNight.has(cursor)) {
-    streak += 1;
-    cursor = addDaysISO(cursor, -1);
-  }
-  return streak;
-}
+export type { LeaderboardEntry };
 
 export function getLeaderboard(): LeaderboardEntry[] {
   const db = getDb();
@@ -92,12 +71,7 @@ export function getLeaderboard(): LeaderboardEntry[] {
     for (const r of userReports) {
       reportPoints += r.points_earned;
       if (r.entering_time && r.entering_time <= "09:30") hasEarlyBird = true;
-      let parsedTasks: ReportTask[] = [];
-      try {
-        parsedTasks = JSON.parse(r.tasks_json || "[]");
-      } catch {
-        parsedTasks = [];
-      }
+      const parsedTasks = parseTasksJson(r.tasks_json);
       const doneToday = parsedTasks.filter((t) => t.title?.trim() && t.done).length;
       tasksDone += doneToday;
       if (doneToday >= 3) hasTaskMaster = true;
@@ -118,7 +92,7 @@ export function getLeaderboard(): LeaderboardEntry[] {
       }
     }
 
-    const streak = computeStreak(nightDates, todayIso);
+    const streak = computeConsecutiveStreak(nightDates, todayIso, addDaysISO);
     const streakBonus = streak >= 7 ? 50 : streak >= 3 ? 20 : 0;
     const bonusPoints = (bonusMap.get(w.id) ?? 0) + streakBonus;
     const totalPoints = reportPoints + bonusPoints;
