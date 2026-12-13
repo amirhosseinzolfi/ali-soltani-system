@@ -53,7 +53,8 @@ export default function AppShell() {
       setUser(data.user || null);
       setQuickAccounts(data.quickAccounts || []);
       if (data.user) {
-        setActiveTab(data.user.role === "admin" ? "dashboard" : "report");
+        setActiveTab("report");
+        setInspectWorkerId(String(data.user.id));
       }
     } finally {
       setCheckingAuth(false);
@@ -88,14 +89,15 @@ export default function AppShell() {
   }
 
   const isAdmin = user.role === "admin";
-  const workerList = quickAccounts
-    .filter((a) => a.role === "worker")
-    .map((a) => ({ id: a.id, name: a.name }));
+  const workerList = quickAccounts.map((a) => ({
+    id: a.id,
+    name: a.role === "admin" ? `${a.name} (مدیریت)` : a.name,
+  }));
 
   const navItems = isAdmin
     ? [
-        { id: "dashboard", label: "داشبورد", icon: LayoutDashboard },
         { id: "report", label: "گزارش من", icon: ClipboardCheck },
+        { id: "dashboard", label: "داشبورد", icon: LayoutDashboard },
         { id: "calendar", label: "گزارش‌ها", icon: Calendar },
         { id: "ranking", label: "رتبه‌بندی", icon: Trophy },
         { id: "sessions", label: "جلسات", icon: Users },

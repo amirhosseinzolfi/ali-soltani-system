@@ -32,6 +32,7 @@ export async function GET(request: Request) {
   const startParam = searchParams.get("start");
   const endParam = searchParams.get("end");
   const targetUserIdParam = searchParams.get("userId");
+  const mineParam = searchParams.get("mine");
 
   const db = getDb();
 
@@ -43,7 +44,7 @@ export async function GET(request: Request) {
   `;
   const params: Array<string | number> = [];
 
-  if (user.role !== "admin") {
+  if (user.role !== "admin" || mineParam === "1" || targetUserIdParam === "me") {
     query += " AND r.user_id = ?";
     params.push(user.id);
   } else if (targetUserIdParam && targetUserIdParam !== "all") {

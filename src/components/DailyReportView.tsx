@@ -67,7 +67,7 @@ export default function DailyReportView({ userName, onReportSaved }: DailyReport
     async function loadToday() {
       setLoading(true);
       try {
-        const res = await fetch(`/api/reports?date=${todayIso}`);
+        const res = await fetch(`/api/reports?date=${todayIso}&mine=1`);
         const data = await res.json();
         const r = data.reports?.[0];
         if (r) {
