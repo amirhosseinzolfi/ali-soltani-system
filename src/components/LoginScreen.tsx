@@ -94,7 +94,7 @@ export default function LoginScreen({ quickAccounts, onLoginSuccess }: LoginScre
         <div className="bg-white text-stone-900 rounded-3xl p-6 shadow-2xl border border-white/10">
           <h2 className="text-lg font-bold mb-1">ورود به حساب کاربری</h2>
           <p className="text-xs text-stone-500 mb-5">
-            نام کاربری و رمز ۴ رقمی خود را وارد کنید
+            نام کاربری و رمز ورود خود را وارد کنید
           </p>
 
           <form onSubmit={handleFormSubmit} className="space-y-4">
@@ -118,17 +118,16 @@ export default function LoginScreen({ quickAccounts, onLoginSuccess }: LoginScre
 
             <div>
               <label className="block text-xs font-semibold text-stone-600 mb-1.5">
-                رمز ورود (PIN)
+                رمز ورود
               </label>
               <div className="relative">
                 <Lock className="w-4 h-4 text-stone-400 absolute right-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="password"
                   dir="ltr"
-                  inputMode="numeric"
                   value={pin}
                   onChange={(e) => setPin(e.target.value)}
-                  placeholder="••••"
+                  placeholder="••••••••"
                   className="w-full pr-10 pl-4 py-3 rounded-xl border border-stone-200 bg-stone-50 focus:bg-white focus:border-emerald-600 focus:outline-none text-sm text-left tracking-widest"
                   required
                 />

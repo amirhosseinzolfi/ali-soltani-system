@@ -32,10 +32,7 @@ const DEFAULT_TASKS: ReportTask[] = [
 
 export default function DailyReportView({ userName, onReportSaved }: DailyReportViewProps) {
   const todayIso = getTehranDateISO();
-  const [activeMode, setActiveMode] = useState<"morning" | "night">(() => {
-    const hour = Number(getTehranTimeHHMM().split(":")[0]);
-    return hour >= 14 ? "night" : "morning";
-  });
+  const [activeMode, setActiveMode] = useState<"morning" | "night">("morning");
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -89,6 +86,9 @@ export default function DailyReportView({ userName, onReportSaved }: DailyReport
           setExitingTime(r.exiting_time || "");
           setNightSubmitted(Boolean(r.night_submitted_at));
           setPointsEarned(r.points_earned || 0);
+          setActiveMode(r.morning_submitted_at ? "night" : "morning");
+        } else {
+          setActiveMode("morning");
         }
       } finally {
         setLoading(false);
