@@ -15,6 +15,7 @@ import {
   X,
   Flame,
   PartyPopper,
+  StickyNote,
 } from "lucide-react";
 import { formatJalaliFull, getTehranDateISO, getTehranTimeHHMM, toPersianDigits } from "@/lib/jalali";
 import { ReportTask } from "@/lib/gamification";
@@ -59,25 +60,41 @@ export default function DailyReportView({ userName, onReportSaved }: DailyReport
   const [nightSubmitted, setNightSubmitted] = useState(false);
 
   const [pointsEarned, setPointsEarned] = useState(0);
+  const [todayCalendarNotes, setTodayCalendarNotes] = useState<
+    Array<{ id: number; content: string }>
+  >([]);
 
   useEffect(() => {
     async function loadToday() {
       setLoading(true);
       try {
-        const res = await fetch(`/api/reports?date=${todayIso}&mine=1`);
-        const data = await res.json();
+        const [repRes, calRes] = await Promise.all([
+          fetch(`/api/reports?date=${todayIso}&mine=1`),
+          fetch(`/api/calendar-items?start=${todayIso}&end=${todayIso}&mine=1`),
+        ]);
+        const data = await repRes.json();
+        const calData = await calRes.json();
+        const calItems: Array<{ id: number; kind: "task" | "note"; content: string; done: number }> =
+          calData.items || [];
+
+        setTodayCalendarNotes(
+          calItems.filter((it) => it.kind === "note").map((it) => ({ id: it.id, content: it.content }))
+        );
+        const calTasks = calItems.filter((it) => it.kind === "task");
+
         const r = data.reports?.[0];
+        let baseTasks: ReportTask[] = DEFAULT_TASKS.map((t) => ({ ...t }));
+
         if (r) {
           setMainGoal(r.main_goal || "");
           const loadedTasks: ReportTask[] = Array.isArray(r.tasks) ? r.tasks : [];
           const count = Math.max(3, loadedTasks.length);
-          const padded = Array.from({ length: count }).map((_, i) => ({
+          baseTasks = Array.from({ length: count }).map((_, i) => ({
             id: String(loadedTasks[i]?.id || i + 1),
             title: loadedTasks[i]?.title || "",
             done: Boolean(loadedTasks[i]?.done),
             note: loadedTasks[i]?.note || "",
           }));
-          setTasks(padded);
           setEnteringTime(r.entering_time || "");
           setMorningSubmitted(Boolean(r.morning_submitted_at));
           setDaySummary(r.day_summary || "");
@@ -90,6 +107,31 @@ export default function DailyReportView({ userName, onReportSaved }: DailyReport
         } else {
           setActiveMode("morning");
         }
+
+        // Merge today's scheduled calendar tasks into morning tasks
+        for (const ct of calTasks) {
+          const title = ct.content.trim();
+          if (!title) continue;
+          const alreadyExists = baseTasks.some((t) => t.title.trim() === title);
+          if (!alreadyExists) {
+            const emptyIdx = baseTasks.findIndex((t) => !t.title.trim());
+            if (emptyIdx !== -1) {
+              baseTasks[emptyIdx] = {
+                ...baseTasks[emptyIdx],
+                title,
+                done: ct.done === 1,
+              };
+            } else {
+              baseTasks.push({
+                id: `cal-${ct.id}`,
+                title,
+                done: ct.done === 1,
+                note: "",
+              });
+            }
+          }
+        }
+        setTasks(baseTasks);
       } finally {
         setLoading(false);
       }
@@ -270,6 +312,21 @@ export default function DailyReportView({ userName, onReportSaved }: DailyReport
           </span>
         </div>
       </div>
+
+      {/* Scheduled Calendar Notes for Today */}
+      {todayCalendarNotes.length > 0 && (
+        <div className="bg-sky-50/80 border border-sky-200 rounded-2xl p-3.5 space-y-1.5">
+          <div className="flex items-center gap-1.5 text-xs font-extrabold text-sky-900">
+            <StickyNote className="w-4 h-4 text-sky-600" />
+            <span>یادداشت‌های تقویم برای امروز</span>
+          </div>
+          {todayCalendarNotes.map((note) => (
+            <div key={note.id} className="text-xs text-sky-950 bg-white/80 rounded-xl px-3 py-2 border border-sky-100">
+              {note.content}
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* Mode Switcher */}
       <div className="grid grid-cols-2 gap-2 bg-stone-200/70 p-1.5 rounded-2xl">

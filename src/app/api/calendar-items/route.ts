@@ -12,6 +12,7 @@ export async function GET(request: Request) {
   const start = searchParams.get("start");
   const end = searchParams.get("end");
   const targetUserId = searchParams.get("userId");
+  const mine = searchParams.get("mine");
 
   const db = getDb();
   let query = `
@@ -22,7 +23,7 @@ export async function GET(request: Request) {
   `;
   const params: Array<string | number> = [];
 
-  if (user.role !== "admin") {
+  if (user.role !== "admin" || mine === "1") {
     query += " AND ci.user_id = ?";
     params.push(user.id);
   } else if (targetUserId && targetUserId !== "all") {
